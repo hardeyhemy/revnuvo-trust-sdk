@@ -2,6 +2,8 @@
 
 **MCP server for the Revnuvo Trust API** — let any AI agent verify companies, domains and counterparties before transacting with them.
 
+The published package uses **STDIO transport only**; it does not provide a remote HTTP MCP endpoint. `api.revnuvo.site` is the x402 REST API, not an MCP server.
+
 - Entity resolution across **200+ jurisdictions**
 - **UBO** (ultimate beneficial owner) discovery to 25%
 - **Sanctions / PEP screening**
@@ -44,8 +46,8 @@ REVNUVO_API_KEY=rnv_...        # API-key mode (free tier / subscription)
 ## Direct API (no MCP)
 
 ```bash
-curl -X POST https://api.revnuvo.site/v1/trust/verify \
-  -H "Content-Type: application/json" \
+curl -X POST https://api.revnuvo.site/v1/trust/verify \\
+  -H "Content-Type: application/json" \\
   -d '{"domain":"example.com"}'
 # → 402 with x402 payment spec, or result with API key
 ```

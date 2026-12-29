@@ -26,6 +26,8 @@ Unpaid `POST /v1/trust/verify` returns **HTTP 402** with a self-describing x402 
 
 ### MCP server — `revnuvo-trust-mcp` (npm, see [`mcp/`](mcp/))
 
+The published MCP package currently uses **STDIO transport only**; it does not expose a remote HTTP MCP endpoint. `api.revnuvo.site` is the x402 REST API, not an MCP server.
+
 ```json
 {
   "mcpServers": {

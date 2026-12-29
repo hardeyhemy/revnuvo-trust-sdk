@@ -1,15 +1,9 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.hardeyhemy/revnuvo-trust-mcp",
   "title": "Revnuvo Trust",
   "description": "Verify companies, domains and counterparties before transacting. Sanctions, UBO, fraud scoring.",
-  "version": "0.1.1",
-  "remotes": [
-    {
-      "type": "streamable-http",
-      "url": "https://api.revnuvo.site/mcp"
-    }
-  ],
+  "version": "0.1.2",
   "packages": [
     {
       "identifier": "revnuvo-trust-mcp",
@@ -19,7 +13,7 @@
       "environmentVariables": [
         {
           "name": "REVNUVO_API_KEY",
-          "description": "Revnuvo API key (optional \u2014 x402 pay-per-call used if omitted)",
+          "description": "Revnuvo API key (optional — x402 pay-per-call used if omitted)",
           "isRequired": false,
           "isSecret": true
         }
