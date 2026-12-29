@@ -1,6 +1,11 @@
 name: Verify Revnuvo Trust npm release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'mcp/smoke-test.mjs'
+      - '.github/workflows/verify-npm-release.yml'
   workflow_dispatch:
 
 permissions:
@@ -11,23 +16,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-
-      - name: Wait for npm release and verify MCP startup
+      - name: Verify published package installation and MCP startup
         working-directory: mcp
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          echo "Checking revnuvo-trust-mcp@$VERSION"
-          for attempt in $(seq 1 240); do
-            if npm view "revnuvo-trust-mcp@$VERSION" version >/dev/null 2>&1; then
-              break
-            fi
-            sleep 5
-          done
           npm view "revnuvo-trust-mcp@$VERSION" version
+          npm view "revnuvo-trust-mcp@$VERSION" bin --json
           node smoke-test.mjs
