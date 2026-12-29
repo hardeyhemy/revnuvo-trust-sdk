@@ -14,7 +14,7 @@ import {
 const ENDPOINT = validateEndpoint(process.env.REVNUVO_ENDPOINT ?? "https://api.revnuvo.site/v1/trust/verify");
 const REQUEST_TIMEOUT_MS = Number.parseInt(process.env.REVNUVO_TIMEOUT_MS ?? "15000", 10);
 const TIMEOUT_MS = Number.isFinite(REQUEST_TIMEOUT_MS) && REQUEST_TIMEOUT_MS > 0 ? Math.min(REQUEST_TIMEOUT_MS, 120000) : 15000;
-const PACKAGE_VERSION = "0.1.3";
+const PACKAGE_VERSION = "0.1.4";
 
 async function callTrust(payload, requestMeta = {}) {
   const headers = { "content-type": "application/json", ...paymentHeadersFromMeta(requestMeta) };
