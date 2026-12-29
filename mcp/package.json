@@ -1,17 +1,15 @@
 {
   "name": "revnuvo-trust-mcp",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Revnuvo Trust MCP server: verify companies, domains and counterparties from inside any AI agent. Entity resolution, UBO, sanctions screening, fraud scoring and x402 payments.",
   "license": "MIT",
   "type": "module",
-  "bin": {
-    "revnuvo-trust-mcp": "./bin/revnuvo-trust-mcp"
-  },
+  "bin": "./revnuvo-trust-mcp",
   "main": "./trust-mcp.mjs",
   "files": [
     "trust-mcp.mjs",
     "x402-interop.mjs",
-    "bin/revnuvo-trust-mcp",
+    "revnuvo-trust-mcp",
     "README.md"
   ],
   "scripts": {
