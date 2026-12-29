@@ -1,0 +1,33 @@
+name: Publish Revnuvo Trust MCP to npm
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js for npm trusted publishing
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Install and test package
+        working-directory: mcp
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm test
+          node --check trust-mcp.mjs
+          node --check x402-interop.mjs
+
+      - name: Publish package with npm OIDC trusted publishing
+        working-directory: mcp
+        run: npm publish --access public
