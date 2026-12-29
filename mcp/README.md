@@ -1,57 +1,42 @@
-# @revnuvo/trust-mcp
+# Revnuvo Trust MCP
 
-**MCP server for the Revnuvo Trust API** — let any AI agent verify companies, domains and counterparties before transacting with them.
+The `revnuvo-trust-mcp` package exposes the Revnuvo Trust API through an MCP STDIO server. It provides `trust_verify` and `domain_trust`.
 
-The published package uses **STDIO transport only**; it does not provide a remote HTTP MCP endpoint. `api.revnuvo.site` is the x402 REST API, not an MCP server.
-
-- Entity resolution across **200+ jurisdictions**
-- **UBO** (ultimate beneficial owner) discovery to 25%
-- **Sanctions / PEP screening**
-- DNS-fingerprint **0–100 fraud scoring**
-- Sub-200ms responses, served from Cloudflare edge
-
-## Tools
-
-| Tool | What it does |
-|---|---|
-| `trust_verify` | Full trust verification for a domain or URL: trust score, reachability, HTTPS, latency, fraud signals |
-| `domain_trust` | Lightweight domain-level score for quick pre-transaction screens |
-
-## Payment — x402 native
-
-The underlying Trust API is **x402-payable**: no account needed. Agents pay **$0.10/call in USDC on Base** directly to the service wallet via the HTTP 402 flow. Supply an API key instead if you have a Revnuvo subscription (free tier: 100 calls/month → https://www.revnuvo.site).
+## Install and run
 
 ```bash
-# Run the server
-npx revnuvo-trust-mcp
-
-# Env (either path):
-REVNUVO_API_KEY=rnv_...        # API-key mode (free tier / subscription)
-# or nothing — x402 mode, pay-per-call USDC on Base
+npx -y revnuvo-trust-mcp
 ```
 
-## Claude Desktop / any MCP client
+Configure it in your MCP client using a command/STDIO server entry:
 
 ```json
 {
   "mcpServers": {
     "revnuvo-trust": {
       "command": "npx",
-      "args": ["revnuvo-trust-mcp"]
+      "args": ["-y", "revnuvo-trust-mcp"]
     }
   }
 }
 ```
 
-## Direct API (no MCP)
+## Authentication and x402
 
-```bash
-curl -X POST https://api.revnuvo.site/v1/trust/verify \\
-  -H "Content-Type: application/json" \\
-  -d '{"domain":"example.com"}'
-# → 402 with x402 payment spec, or result with API key
-```
+- Set `REVNUVO_API_KEY` to use an API key.
+- Without a key, the Trust API may return an x402 payment challenge. The MCP server returns the complete `PaymentRequired` object in both `structuredContent` and `content[0].text`, accepts the payer's retry metadata in `_meta["x402/payment"]`, forwards the signed payment to the API using the correct x402 HTTP header, and returns any settlement receipt in `_meta["x402/payment-response"]`.
+- x402 payment is performed by the connected MCP client/wallet. The server does not hold or create payer keys.
 
-Learn more: https://www.revnuvo.site · llms.txt: https://revnuvo.site/llms.txt
+The server supports x402 v2 (`PAYMENT-REQUIRED`, `PAYMENT-SIGNATURE`, `PAYMENT-RESPONSE`) and legacy v1 (`X-PAYMENT`, `X-PAYMENT-RESPONSE`) responses. Payment amount, asset, recipient and network are passed through from the API challenge; they are not hard-coded in the MCP server.
 
-MIT © Revnuvo Technologies Ltd
+## Configuration
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `REVNUVO_ENDPOINT` | Trust verification endpoint | `https://api.revnuvo.site/v1/trust/verify` |
+| `REVNUVO_API_KEY` | Optional API key | unset |
+| `REVNUVO_TIMEOUT_MS` | Upstream request timeout (max 120000) | `15000` |
+
+For security, `REVNUVO_ENDPOINT` must use HTTPS, except for localhost HTTP endpoints used in tests. API keys are not sent over non-HTTPS connections.
+
+The package is STDIO-only. `api.revnuvo.site` is the x402 REST API, not a remote MCP endpoint.
