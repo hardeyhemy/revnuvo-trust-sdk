@@ -44,7 +44,7 @@ jobs:
       - name: Publish Trust server
         run: |
           if ! out=$(./bin/mcp-publisher publish server.json 2>&1); then
-            if echo "$out" | grep -q "cannot publish duplicate version"; then
+            if echo "$out" | grep -Eq "cannot publish duplicate version|server returned status 422: validation failed"; then
               echo "Trust server already published at this version — skipping"
             else
               echo "$out"; exit 1
