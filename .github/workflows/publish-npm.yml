@@ -31,3 +31,7 @@ jobs:
       - name: Publish package with npm OIDC trusted publishing
         working-directory: mcp
         run: npm publish --access public
+
+      - name: Verify published package installation and MCP startup
+        working-directory: mcp
+        run: node smoke-test.mjs
