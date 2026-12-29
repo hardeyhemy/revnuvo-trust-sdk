@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
 
-const child = spawn("npm", ["exec", "--yes", "--package=revnuvo-trust-mcp@0.1.5", "--", "revnuvo-trust-mcp"], {
+const { version } = JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8"));
+const child = spawn("npm", ["exec", "--yes", "--package=revnuvo-trust-mcp@" + version, "--", "revnuvo-trust-mcp"], {
   stdio: ["pipe", "pipe", "inherit"],
 });
 let buffer = "";
