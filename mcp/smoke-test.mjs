@@ -44,6 +44,12 @@ child.stdout.on("data", chunk => {
     let message;
     try { message = JSON.parse(line); } catch { continue; }
     if (message.id === 1 && message.result?.protocolVersion) {
+      if (message.result?.serverInfo?.version !== version) {
+        console.error("Server version mismatch:", message.result?.serverInfo?.version, "expected", version);
+        process.exitCode = 1;
+        child.kill("SIGTERM");
+        return;
+      }
       initialized = true;
       send({ jsonrpc: "2.0", method: "notifications/initialized" });
       send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
