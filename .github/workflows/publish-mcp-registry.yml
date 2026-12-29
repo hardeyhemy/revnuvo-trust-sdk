@@ -16,6 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install and test Trust MCP package
+        run: |
+          cd mcp
+          npm install --ignore-scripts --no-audit --no-fund
+          npm test
+          node --check trust-mcp.mjs
+          node --check x402-interop.mjs
+
       - name: Install mcp-publisher (direct release download)
         run: |
           curl -fsSL -o /tmp/mpub.tar.gz https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz
