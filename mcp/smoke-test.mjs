@@ -1,10 +1,25 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtemp, rm, access } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 
 const { version } = JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8"));
-const child = spawn("npm", ["exec", "--yes", "--package=revnuvo-trust-mcp@" + version, "--", "revnuvo-trust"], {
-  stdio: ["pipe", "pipe", "inherit"],
-});
+const installDir = await mkdtemp(join(tmpdir(), "revnuvo-trust-smoke-"));
+const packageSpec = "revnuvo-trust-mcp@" + version;
+const install = spawnSync("npm", ["install", "--prefix", installDir, "--no-audit", "--no-fund", "--ignore-scripts", packageSpec], { encoding: "utf8" });
+if (install.status !== 0) {
+  console.error(install.stdout, install.stderr);
+  process.exit(1);
+}
+const executable = join(installDir, "node_modules", ".bin", "revnuvo-trust");
+try {
+  await access(executable);
+} catch {
+  console.error("Published package did not install the revnuvo-trust executable.");
+  process.exit(1);
+}
+const child = spawn(executable, [], { stdio: ["pipe", "pipe", "inherit"] });
 let buffer = "";
 let initialized = false;
 let listed = false;
@@ -49,12 +64,14 @@ child.stdout.on("data", chunk => {
 child.on("error", error => {
   clearTimeout(timeout);
   console.error(error);
-  process.exit(1);
+  process.exitCode = 1;
 });
-child.on("exit", code => {
+child.on("exit", async code => {
   clearTimeout(timeout);
   if (!initialized || !listed) process.exitCode = 1;
   if (process.exitCode) console.error("MCP startup smoke test failed; exit:", code);
+  await rm(installDir, { recursive: true, force: true });
+  if (process.exitCode) process.exit(1);
 });
 send({ jsonrpc: "2.0", id: 1, method: "initialize", params: {
   protocolVersion: "2025-03-26",
