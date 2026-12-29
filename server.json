@@ -3,11 +3,11 @@
   "name": "io.github.hardeyhemy/revnuvo-trust-mcp",
   "title": "Revnuvo Trust",
   "description": "Verify companies, domains and counterparties before transacting. Sanctions, UBO, fraud scoring.",
-  "version": "0.1.5",
+  "version": "0.1.9",
   "packages": [
     {
       "identifier": "revnuvo-trust-mcp",
-      "version": "0.1.5",
+      "version": "0.1.9",
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "environmentVariables": [
