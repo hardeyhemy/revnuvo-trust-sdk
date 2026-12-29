@@ -60,3 +60,8 @@ jobs:
               echo "$out"; exit 1
             fi
           fi
+
+      - name: Verify Trust listing in official registry
+        run: |
+          curl -fsSL 'https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.hardeyhemy%2Frevnuvo-trust-mcp&version=latest' -o /tmp/registry.json
+          jq -e '.servers[] | select(.server.name == "io.github.hardeyhemy/revnuvo-trust-mcp" and .server.version == "0.1.9" and .server.packages[0].version == "0.1.9")' /tmp/registry.json
