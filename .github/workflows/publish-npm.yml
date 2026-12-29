@@ -1,6 +1,14 @@
 name: Publish Revnuvo Trust MCP to npm
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'mcp/package.json'
+      - 'mcp/revnuvo-trust-mcp'
+      - 'mcp/trust-mcp.mjs'
+      - 'mcp/x402-interop.mjs'
+      - '.github/workflows/publish-npm.yml'
   workflow_dispatch:
 
 permissions:
@@ -26,7 +34,9 @@ jobs:
           npm test
           node --check trust-mcp.mjs
           node --check x402-interop.mjs
-          npm pack --dry-run
+          node --check revnuvo-trust-mcp
+          npm pack --dry-run --json > pack.json
+          node -e "const p=require('./pack.json')[0]; if (!p.files.some(f=>f.path==='revnuvo-trust-mcp')) throw new Error('CLI launcher missing from npm tarball'); console.log('CLI launcher included in tarball')"
 
       - name: Publish package with npm OIDC trusted publishing
         working-directory: mcp
@@ -35,9 +45,10 @@ jobs:
       - name: Verify published package installation and MCP startup
         working-directory: mcp
         run: |
-          for attempt in $(seq 1 36); do
-            if npm view revnuvo-trust-mcp@0.1.5 version >/dev/null 2>&1; then break; fi
+          VERSION=$(node -p "require('./package.json').version")
+          for attempt in $(seq 1 240); do
+            if npm view "revnuvo-trust-mcp@$VERSION" version >/dev/null 2>&1; then break; fi
             sleep 5
           done
-          npm view revnuvo-trust-mcp@0.1.5 version
+          npm view "revnuvo-trust-mcp@$VERSION" version
           node smoke-test.mjs
