@@ -1,71 +1,90 @@
 #!/usr/bin/env node
-/**
- * @revnuvo/trust-mcp — MCP server exposing Revnuvo Trust to any AI agent.
- *
- * Tools:
- *   trust_verify  — resolve a company/domain to a legal entity + fraud score
- *   domain_trust  — DNS/infrastructure trust signals for a domain
- *
- * Payment: calls hit the x402 endpoint; agents pay $0.10/call in USDC (Base)
- * automatically via the x402 flow, or set REVNUVO_API_KEY for free-tier metering.
- *
- * Endpoints:
- *   x402:  https://api.revnuvo.site/v1/trust/verify
- *   Docs:  https://www.revnuvo.site/products/trust
- *
- * Run:  REVNUVO_API_KEY=... npx @revnuvo/trust-mcp
- *       (or connect via any MCP client; x402-capable clients need no key)
- */
+/** Revnuvo Trust MCP server. Published package uses STDIO transport. */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import {
+  paymentHeadersFromMeta,
+  paymentRequiredToolResult,
+  readPaymentRequired,
+  settlementMetaFromHeaders,
+  validateEndpoint,
+} from "./x402-interop.mjs";
 
-const ENDPOINT = process.env.REVNUVO_ENDPOINT ?? "https://api.revnuvo.site/v1/trust/verify";
+const ENDPOINT = validateEndpoint(process.env.REVNUVO_ENDPOINT ?? "https://api.revnuvo.site/v1/trust/verify");
+const REQUEST_TIMEOUT_MS = Number.parseInt(process.env.REVNUVO_TIMEOUT_MS ?? "15000", 10);
+const TIMEOUT_MS = Number.isFinite(REQUEST_TIMEOUT_MS) && REQUEST_TIMEOUT_MS > 0 ? Math.min(REQUEST_TIMEOUT_MS, 120000) : 15000;
+const PACKAGE_VERSION = "0.1.2";
 
-async function callTrust(payload) {
-  const headers = { "content-type": "application/json" };
+async function callTrust(payload, requestMeta = {}) {
+  const headers = { "content-type": "application/json", ...paymentHeadersFromMeta(requestMeta) };
   if (process.env.REVNUVO_API_KEY) headers["X-Revnuvo-Key"] = process.env.REVNUVO_API_KEY;
-  // x402 note: an x402-capable transport injects the X-PAYMENT header on 402 and retries.
-  // Libraries: `x402-fetch` (npm) wraps fetch with automatic 402 handling in USDC (Base).
-  const res = await fetch(ENDPOINT, { method: "POST", headers, body: JSON.stringify(payload) });
-  if (res.status === 402) {
-    const req = await res.json();
-    throw new Error(
-      `Payment required: $0.10 USDC (Base) to ${req.accepts?.[0]?.payTo}. ` +
-      `Use an x402-capable client (npm i x402-fetch) or set REVNUVO_API_KEY.`
-    );
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(ENDPOINT, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    if (response.status === 402) {
+      const challenge = await readPaymentRequired(response);
+      if (challenge.paymentRequired) return paymentRequiredToolResult(challenge.paymentRequired);
+      return { isError: true, content: [{ type: "text", text: challenge.error }] };
+    }
+
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => "")).trim().slice(0, 300);
+      return { isError: true, content: [{ type: "text", text: `Trust API error ${response.status}${detail ? `: ${detail}` : ""}` }] };
+    }
+
+    const raw = await response.text();
+    let result;
+    try {
+      result = raw ? JSON.parse(raw) : {};
+    } catch {
+      result = { response: raw };
+    }
+    const settlementMeta = settlementMetaFromHeaders(response.headers);
+    return {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+      ...(settlementMeta ? { _meta: settlementMeta } : {}),
+    };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      return { isError: true, content: [{ type: "text", text: `Trust API request timed out after ${TIMEOUT_MS}ms.` }] };
+    }
+    return { isError: true, content: [{ type: "text", text: `Trust API request failed: ${error instanceof Error ? error.message : "unknown network error"}` }] };
+  } finally {
+    clearTimeout(timer);
   }
-  if (!res.ok) throw new Error(`Trust API error ${res.status}`);
-  return res.json();
 }
 
-const server = new McpServer({ name: "revnuvo-trust", version: "0.1.0" });
+const server = new McpServer({ name: "revnuvo-trust", version: PACKAGE_VERSION });
 
 server.tool(
   "trust_verify",
-  "Verify a company/domain: legal-entity resolution (200+ jurisdictions), beneficial ownership, sanctions/PEP flags, 0-100 fraud score. $0.10/call via x402.",
+  "Verify a company/domain: legal-entity resolution, beneficial ownership, sanctions/PEP flags and fraud signals. Payment requirements are returned in the x402 MCP format when required.",
   {
     domain: z.string().optional().describe("Domain, e.g. example.com"),
     name: z.string().optional().describe("Legal or trade name, e.g. Example Ltd"),
     jurisdiction_hint: z.string().optional().describe("ISO jurisdiction hint, e.g. US-DE, GB"),
   },
-  async ({ domain, name, jurisdiction_hint }) => {
-    if (!domain && !name) return { content: [{ type: "text", text: "Provide domain or name." }] };
-    const result = await callTrust({ domain, name, jurisdiction_hint });
-    return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  async ({ domain, name, jurisdiction_hint }, extra) => {
+    if (!domain && !name) return { isError: true, content: [{ type: "text", text: "Provide domain or name." }] };
+    return callTrust({ domain, name, jurisdiction_hint }, extra?._meta ?? {});
   }
 );
 
 server.tool(
   "domain_trust",
-  "DNS/infrastructure trust signals for a domain: age, fingerprints, fraud indicators. Part of Revnuvo Trust.",
-  { domain: z.string().describe("Domain to assess") },
-  async ({ domain }) => {
-    const result = await callTrust({ domain, mode: "domain_trust" });
-    return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
-  }
+  "DNS/infrastructure trust signals for a domain: age, fingerprints and fraud indicators.",
+  { domain: z.string().min(1).describe("Domain to assess") },
+  async ({ domain }, extra) => callTrust({ domain, mode: "domain_trust" }, extra?._meta ?? {})
 );
 
-const transport = new StdioServerTransport();
-await server.connect(transport);
-console.error("revnuvo-trust MCP server running on stdio");
+await server.connect(new StdioServerTransport());
+console.error(`revnuvo-trust MCP server ${PACKAGE_VERSION} running on stdio`);
