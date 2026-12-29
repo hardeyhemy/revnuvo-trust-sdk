@@ -18,7 +18,6 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-          package-manager-cache: false
 
       - name: Install and test package
         working-directory: mcp
@@ -27,6 +26,7 @@ jobs:
           npm test
           node --check trust-mcp.mjs
           node --check x402-interop.mjs
+          npm pack --dry-run
 
       - name: Publish package with npm OIDC trusted publishing
         working-directory: mcp
