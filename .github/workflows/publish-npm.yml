@@ -35,9 +35,9 @@ jobs:
       - name: Verify published package installation and MCP startup
         working-directory: mcp
         run: |
-          for attempt in $(seq 1 18); do
-            if npm view revnuvo-trust-mcp@0.1.4 version >/dev/null 2>&1; then break; fi
+          for attempt in $(seq 1 36); do
+            if npm view revnuvo-trust-mcp@0.1.5 version >/dev/null 2>&1; then break; fi
             sleep 5
           done
-          npm view revnuvo-trust-mcp@0.1.4 version
+          npm view revnuvo-trust-mcp@0.1.5 version
           node smoke-test.mjs
