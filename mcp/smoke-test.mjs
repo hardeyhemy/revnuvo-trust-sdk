@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 
-const child = spawn("npm", ["exec", "--yes", "--package=revnuvo-trust-mcp@0.1.4", "--", "revnuvo-trust-mcp"], {
+const child = spawn("npm", ["exec", "--yes", "--package=revnuvo-trust-mcp@0.1.5", "--", "revnuvo-trust-mcp"], {
   stdio: ["pipe", "pipe", "inherit"],
 });
 let buffer = "";
@@ -13,13 +13,13 @@ const timeout = setTimeout(() => {
 }, 60000);
 
 function send(message) {
-  child.stdin.write(JSON.stringify(message) + "\\n");
+  child.stdin.write(JSON.stringify(message) + "\n");
 }
 child.stdout.setEncoding("utf8");
 child.stdout.on("data", chunk => {
   buffer += chunk;
   for (;;) {
-    const index = buffer.indexOf("\\n");
+    const index = buffer.indexOf("\n");
     if (index < 0) break;
     const line = buffer.slice(0, index).trim();
     buffer = buffer.slice(index + 1);
