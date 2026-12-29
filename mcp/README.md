@@ -5,7 +5,7 @@ The `revnuvo-trust-mcp` package exposes the Revnuvo Trust API through an MCP STD
 ## Install and run
 
 ```bash
-npx -y revnuvo-trust-mcp
+npx -y --package=revnuvo-trust-mcp@0.1.9 revnuvo-trust
 ```
 
 Configure it in your MCP client using a command/STDIO server entry:
@@ -15,7 +15,7 @@ Configure it in your MCP client using a command/STDIO server entry:
   "mcpServers": {
     "revnuvo-trust": {
       "command": "npx",
-      "args": ["-y", "revnuvo-trust-mcp"]
+      "args": ["-y", "--package=revnuvo-trust-mcp@0.1.9", "revnuvo-trust"]
     }
   }
 }
